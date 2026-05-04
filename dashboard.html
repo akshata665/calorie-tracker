@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CalorIQ — Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .item-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .meal-item-edit, .exercise-edit { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 7px; cursor: pointer; font-size: 13px; transition: var(--transition); color: var(--text-muted); }
+  .meal-item-edit:hover, .exercise-edit:hover { background: var(--bg-card-hover); color: var(--accent-blue); border-color: var(--accent-blue); }
+  .btn-warning { background: var(--accent-orange) !important; } background: var(--bg-secondary); border: 1px solid var(--border); border-top: none; border-radius: 0 0 var(--radius-sm) var(--radius-sm); max-height: 200px; overflow-y: auto; position: absolute; z-index: 10; width: 100%; }
+  .food-sug-item { padding: 10px 14px; cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; transition: var(--transition); }
+  .food-sug-item:hover { background: var(--bg-card-hover); color: var(--accent-green); }
+  .food-sug-cal { color: var(--text-muted); }
+  .relative { position: relative; }
+  .profile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .empty-state { text-align: center; padding: 32px; color: var(--text-muted); font-size: 14px; }
+  .empty-state-icon { font-size: 40px; margin-bottom: 12px; }
+  .notification-settings { display: flex; flex-direction: column; gap: 12px; }
+  .notif-setting-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--bg-secondary); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .toggle { position: relative; width: 40px; height: 22px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--border-light); border-radius: 99px; cursor: pointer; transition: var(--transition); }
+  .toggle-slider::before { content:''; position: absolute; width: 16px; height: 16px; background: #fff; border-radius: 50%; left: 3px; bottom: 3px; transition: var(--transition); }
+  .toggle input:checked + .toggle-slider { background: var(--accent-green); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+</style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<!-- SIDEBAR OVERLAY -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">🔥</div>
+    <div>
+      <span>CalorIQ</span>
+      <small>Nutrition Tracker</small>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-title">Main</div>
+    <div class="nav-item active" data-page="overview" onclick="navigateTo('overview')">
+      <span class="nav-item-icon">📊</span> Overview
+    </div>
+    <div class="nav-item" data-page="log" onclick="navigateTo('log')">
+      <span class="nav-item-icon">🍽️</span> Log Meals
+    </div>
+    <div class="nav-item" data-page="exercise" onclick="navigateTo('exercise')">
+      <span class="nav-item-icon">💪</span> Exercise
+    </div>
+
+    <div class="nav-section-title">Insights</div>
+    <div class="nav-item" data-page="reports" onclick="navigateTo('reports')">
+      <span class="nav-item-icon">📈</span> Reports
+    </div>
+    <div class="nav-item" data-page="bmi" onclick="navigateTo('bmi')">
+      <span class="nav-item-icon">⚖️</span> BMI Index
+    </div>
+
+    <div class="nav-section-title">Account</div>
+    <div class="nav-item" data-page="alerts" onclick="navigateTo('alerts')">
+      <span class="nav-item-icon">🔔</span> Alerts
+      <span class="nav-badge" id="alertBadge" style="display:none">0</span>
+    </div>
+    <div class="nav-item" data-page="profile" onclick="navigateTo('profile')">
+      <span class="nav-item-icon">👤</span> Profile
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-chip">
+      <div class="user-avatar" id="sidebarAvatar">J</div>
+      <div>
+        <div class="user-name" id="sidebarName">John</div>
+        <div class="user-role" id="sidebarRole">User</div>
+      </div>
+      <button class="logout-btn" onclick="Auth.logout()" title="Logout">⏻</button>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main-content">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:16px">
+      <button class="menu-toggle" onclick="openSidebar()">☰</button>
+      <span class="topbar-title" id="pageTitle">Overview</span>
+    </div>
+    <div class="topbar-actions">
+      <div class="date-chip">📅 <span id="todayDate"></span></div>
+      <button class="btn btn-primary btn-sm" onclick="navigateTo('log')">+ Log Meal</button>
+    </div>
+  </header>
+
+  <div class="page-content">
+
+    <!-- ════════════ OVERVIEW PAGE ════════════ -->
+    <div class="page active" id="page-overview">
+      <!-- Stats Row -->
+      <div class="stats-grid">
+        <div class="stat-card green">
+          <div class="stat-icon">🍽️</div>
+          <div class="stat-value text-green" id="ov-intake">0</div>
+          <div class="stat-label">kcal Consumed</div>
+          <div class="stat-change" id="ov-intake-sub"></div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-icon">🔥</div>
+          <div class="stat-value text-orange" id="ov-burnt">0</div>
+          <div class="stat-label">kcal Burnt</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-icon">⚖️</div>
+          <div class="stat-value text-blue" id="ov-bmi">—</div>
+          <div class="stat-label">BMI Index</div>
+          <div class="stat-change" id="ov-bmi-cat"></div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-icon">📊</div>
+          <div class="stat-value" id="ov-ratio" style="color:var(--accent-lime)">0%</div>
+          <div class="stat-label">Burn / Intake Ratio</div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Left column -->
+        <div>
+          <!-- Today's Progress -->
+          <div class="card mb-2">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Today's Progress</h3>
+              <span id="ov-date-badge" class="badge badge-blue"></span>
+            </div>
+            <div style="margin-bottom:20px">
+              <div class="flex items-center justify-between mb-1" style="font-size:13px">
+                <span>Calorie Intake</span>
+                <span id="ov-prog-intake-text" class="font-display" style="font-weight:700"></span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="ov-prog-intake" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1" style="font-size:13px">
+                <span>Calories Burnt</span>
+                <span id="ov-prog-burnt-text" class="font-display" style="font-weight:700;color:var(--accent-orange)"></span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill warning" id="ov-prog-burnt" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <!-- Weekly Bar Chart -->
+          <div class="card mb-2">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Weekly Overview</h3>
+              <div class="chart-legend">
+                <div class="legend-item"><div class="legend-dot intake"></div> Intake</div>
+                <div class="legend-item"><div class="legend-dot burnt"></div> Burnt</div>
+              </div>
+            </div>
+            <div id="weeklyChart" class="bar-chart"></div>
+          </div>
+
+          <!-- Today's Meals Summary -->
+          <div class="card">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Today's Meals</h3>
+              <button class="btn btn-secondary btn-sm" onclick="navigateTo('log')">+ Add</button>
+            </div>
+            <div id="ov-meals-list"></div>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div>
+          <!-- Ratio Ring -->
+          <div class="card mb-2">
+            <h3 class="mb-2">Burn / Intake Ratio</h3>
+            <div class="ratio-display">
+              <div class="ratio-ring">
+                <svg width="160" height="160" viewBox="0 0 160 160">
+                  <circle cx="80" cy="80" r="65" fill="none" stroke="var(--border)" stroke-width="16"/>
+                  <circle cx="80" cy="80" r="65" fill="none" stroke="var(--accent-orange)" stroke-width="16"
+                    stroke-dasharray="408.41" id="ratioRingFill" stroke-dashoffset="408.41" stroke-linecap="round"/>
+                </svg>
+                <div class="ratio-value-big">
+                  <span class="ratio-pct text-orange" id="ratioRingPct">0%</span>
+                  <span class="ratio-sub">burnt / intake</span>
+                </div>
+              </div>
+              <div class="ratio-stats">
+                <div class="ratio-stat-item">
+                  <div class="ratio-stat-val text-green" id="ratio-intake-val">0</div>
+                  <div class="ratio-stat-lbl">kcal In</div>
+                </div>
+                <div class="ratio-stat-item">
+                  <div class="ratio-stat-val text-orange" id="ratio-burnt-val">0</div>
+                  <div class="ratio-stat-lbl">kcal Out</div>
+                </div>
+                <div class="ratio-stat-item">
+                  <div class="ratio-stat-val" id="ratio-net-val" style="color:var(--accent-lime)">0</div>
+                  <div class="ratio-stat-lbl">Net kcal</div>
+                </div>
+                <div class="ratio-stat-item">
+                  <div class="ratio-stat-val text-blue" id="ratio-goal-val">0</div>
+                  <div class="ratio-stat-lbl">Daily Goal</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BMI Mini -->
+          <div class="card mb-2">
+            <div class="flex items-center justify-between mb-2">
+              <h3>BMI Index</h3>
+              <button class="btn btn-secondary btn-sm" onclick="navigateTo('bmi')">Details</button>
+            </div>
+            <div class="bmi-gauge">
+              <div style="font-size:13px;color:var(--text-secondary)">Body Mass Index</div>
+              <div class="bmi-value-display" id="ov-bmi-val" style="color:var(--accent-green)">—</div>
+              <div class="bmi-indicator" id="ov-bmi-indicator"></div>
+              <div class="bmi-scale mt-2">
+                <div class="bmi-segment bmi-seg-1"></div>
+                <div class="bmi-segment bmi-seg-2"></div>
+                <div class="bmi-segment bmi-seg-3"></div>
+                <div class="bmi-segment bmi-seg-4"></div>
+                <div class="bmi-segment bmi-seg-5"></div>
+              </div>
+              <div class="bmi-labels">
+                <span>&lt;18.5</span><span>18.5</span><span>25</span><span>30</span><span>35+</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Alerts -->
+          <div class="card">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Recent Alerts</h3>
+              <button class="btn btn-secondary btn-sm" onclick="navigateTo('alerts')">All</button>
+            </div>
+            <div id="ov-alerts-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ LOG MEALS PAGE ════════════ -->
+    <div class="page" id="page-log">
+      <div class="dashboard-grid">
+        <div>
+          <div class="card mb-2">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Log a Meal</h3>
+              <div class="tabs" style="width:auto">
+                <button class="tab-btn active" onclick="switchMealTab('breakfast')">🌅 Breakfast</button>
+                <button class="tab-btn" onclick="switchMealTab('lunch')">☀️ Lunch</button>
+                <button class="tab-btn" onclick="switchMealTab('dinner')">🌙 Dinner</button>
+                <button class="tab-btn" onclick="switchMealTab('snack')">🍎 Snack</button>
+              </div>
+            </div>
+
+            <input type="hidden" id="mealType" value="breakfast">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Food Item</label>
+                <div class="relative">
+                  <input id="foodName" class="form-control" type="text" placeholder="Search or type food name..." autocomplete="off" oninput="searchFood(this.value)">
+                  <div id="foodSuggestions" class="food-suggestions hidden"></div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Calories (kcal)</label>
+                <input id="foodCalories" class="form-control" type="number" placeholder="e.g. 350">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Quantity / Serving</label>
+                <input id="foodQty" class="form-control" type="number" value="1" min="0.5" step="0.5">
+              </div>
+              <div class="form-group">
+                <label>Time</label>
+                <input id="foodTime" class="form-control" type="time">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary btn-full" id="mealSubmitBtn" onclick="addMeal()">+ Add to Log</button>
+              <button class="btn btn-secondary" id="mealCancelBtn" onclick="cancelMealEdit()" style="display:none;white-space:nowrap">✕ Cancel</button>
+            </div>
+          </div>
+
+          <!-- Quick Add Popular Foods -->
+          <div class="card">
+            <h3 class="mb-2">Quick Add — Popular Foods</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:8px" id="quickFoods"></div>
+          </div>
+        </div>
+
+        <!-- Right: Today's Meal Log -->
+        <div class="card">
+          <div class="flex items-center justify-between mb-2">
+            <h3>Today's Meal Log</h3>
+            <span class="badge badge-green" id="totalCalBadge">0 kcal</span>
+          </div>
+          <div id="mealLogContent"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ EXERCISE PAGE ════════════ -->
+    <div class="page" id="page-exercise">
+      <div class="dashboard-grid">
+        <div>
+          <div class="card mb-2">
+            <h3 class="mb-2">Log Exercise</h3>
+            <div class="form-group">
+              <label>Activity</label>
+              <input id="exActivity" class="form-control" type="text" placeholder="e.g. Running, Walking, Cycling...">
+            </div>
+            <div class="form-group">
+              <label>Activity Icon</label>
+              <select id="exIcon" class="form-control">
+                <option value="🏃">🏃 Running</option>
+                <option value="🚶">🚶 Walking</option>
+                <option value="🚴">🚴 Cycling</option>
+                <option value="🏊">🏊 Swimming</option>
+                <option value="🏋️">🏋️ Weight Training</option>
+                <option value="🧘">🧘 Yoga</option>
+                <option value="⚡">⚡ HIIT</option>
+                <option value="⚽">⚽ Sports</option>
+                <option value="🤸">🤸 Stretching</option>
+                <option value="💃">💃 Dancing</option>
+                <option value="🪢">🪢 Rope Skipping</option>
+                <option value="🏸">🏸 Badminton</option>
+                <option value="🏏">🏏 Cricket</option>
+                <option value="🪜">🪜 Stair Climbing</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Duration (min)</label>
+                <input id="exDuration" class="form-control" type="number" placeholder="30">
+              </div>
+              <div class="form-group">
+                <label>Calories Burnt</label>
+                <input id="exCalories" class="form-control" type="number" placeholder="150">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Time</label>
+              <input id="exTime" class="form-control" type="time">
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary btn-full" id="exSubmitBtn" onclick="addExercise()">+ Log Exercise</button>
+              <button class="btn btn-secondary" id="exCancelBtn" onclick="cancelExerciseEdit()" style="display:none;white-space:nowrap">✕ Cancel</button>
+            </div>
+          </div>
+
+          <!-- Quick Add Exercises -->
+          <div class="card">
+            <h3 class="mb-2">Quick Add — Common Exercises</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:8px" id="quickExercises"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card mb-2">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Today's Exercise Log</h3>
+              <span class="badge badge-orange" id="totalBurntBadge">0 kcal</span>
+            </div>
+            <div id="exerciseLogContent"></div>
+          </div>
+
+          <!-- Exercise Stats -->
+          <div class="card">
+            <h3 class="mb-2">Today's Burn Summary</h3>
+            <div class="ratio-stats">
+              <div class="ratio-stat-item">
+                <div class="ratio-stat-val text-orange" id="ex-total-burnt">0</div>
+                <div class="ratio-stat-lbl">Total Burnt</div>
+              </div>
+              <div class="ratio-stat-item">
+                <div class="ratio-stat-val text-blue" id="ex-total-dur">0</div>
+                <div class="ratio-stat-lbl">Total Min</div>
+              </div>
+              <div class="ratio-stat-item">
+                <div class="ratio-stat-val text-green" id="ex-count">0</div>
+                <div class="ratio-stat-lbl">Activities</div>
+              </div>
+              <div class="ratio-stat-item">
+                <div class="ratio-stat-val" id="ex-ratio" style="color:var(--accent-lime)">0%</div>
+                <div class="ratio-stat-lbl">Burn Ratio</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ REPORTS PAGE ════════════ -->
+    <div class="page" id="page-reports">
+      <div class="flex items-center justify-between mb-2">
+        <h2>Reports</h2>
+        <div class="tabs">
+          <button class="tab-btn active" onclick="generateReport('daily')">Daily</button>
+          <button class="tab-btn" onclick="generateReport('weekly')">Weekly</button>
+          <button class="tab-btn" onclick="generateReport('monthly')">Monthly</button>
+        </div>
+      </div>
+      <div id="reportContent"></div>
+    </div>
+
+    <!-- ════════════ BMI PAGE ════════════ -->
+    <div class="page" id="page-bmi">
+      <div class="dashboard-grid">
+        <div>
+          <div class="card mb-2">
+            <h3 class="mb-2">BMI Calculator</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Height (cm)</label>
+                <input id="bmiHeight" class="form-control" type="number" oninput="updateBMICalc()">
+              </div>
+              <div class="form-group">
+                <label>Weight (kg)</label>
+                <input id="bmiWeight" class="form-control" type="number" oninput="updateBMICalc()">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Age</label>
+                <input id="bmiAge" class="form-control" type="number" oninput="updateBMICalc()">
+              </div>
+              <div class="form-group">
+                <label>Gender</label>
+                <select id="bmiGender" class="form-control" onchange="updateBMICalc()">
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-full" onclick="saveBMIProfile()">Save to Profile</button>
+          </div>
+
+          <!-- BMI Chart -->
+          <div class="card">
+            <h3 class="mb-2">BMI Categories</h3>
+            <table>
+              <thead><tr><th>Category</th><th>BMI Range</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Underweight</td><td>&lt; 18.5</td><td><span class="badge badge-blue">⚠️ Monitor</span></td></tr>
+                <tr><td>Normal Weight</td><td>18.5 – 24.9</td><td><span class="badge badge-green">✅ Healthy</span></td></tr>
+                <tr><td>Overweight</td><td>25 – 29.9</td><td><span class="badge badge-orange">⚠️ Caution</span></td></tr>
+                <tr><td>Obese (Class I)</td><td>30 – 34.9</td><td><span class="badge badge-red">🔴 Risk</span></td></tr>
+                <tr><td>Obese (Class II)</td><td>≥ 35</td><td><span class="badge badge-red">🔴 High Risk</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="card mb-2" style="text-align:center;padding:40px 24px">
+            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:8px">Your BMI</div>
+            <div id="bmi-display-val" style="font-family:var(--font-display);font-weight:800;font-size:5rem;line-height:1;color:var(--accent-green)">—</div>
+            <div id="bmi-display-cat" style="font-size:18px;font-weight:600;margin:8px 0 16px"></div>
+            <div class="bmi-scale" style="margin:16px 0 8px"><div class="bmi-segment bmi-seg-1"></div><div class="bmi-segment bmi-seg-2"></div><div class="bmi-segment bmi-seg-3"></div><div class="bmi-segment bmi-seg-4"></div><div class="bmi-segment bmi-seg-5"></div></div>
+            <div class="bmi-labels"><span>&lt;18.5</span><span>18.5</span><span>25</span><span>30</span><span>35+</span></div>
+          </div>
+          <div class="card mb-2">
+            <h3 class="mb-2">Ideal Weight Range</h3>
+            <div id="bmi-ideal-range"></div>
+          </div>
+          <div class="card">
+            <h3 class="mb-2">Daily Calorie Need (BMR)</h3>
+            <div id="bmi-bmr-info"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ ALERTS PAGE ════════════ -->
+    <div class="page" id="page-alerts">
+      <div class="flex items-center justify-between mb-2">
+        <h2>Notifications & Alerts</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary btn-sm" onclick="Notifications.check(currentUser.id);renderAlerts()">🔄 Check Now</button>
+          <button class="btn btn-danger btn-sm" onclick="clearAlerts()">🗑️ Clear All</button>
+        </div>
+      </div>
+      <div class="dashboard-grid">
+        <div>
+          <div class="card">
+            <div class="notif-header">
+              <h3>Active Alerts</h3>
+              <div class="notif-dot" id="notifDot"></div>
+            </div>
+            <div id="alertsList"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card mb-2">
+            <h3 class="mb-2">Notification Settings</h3>
+            <div class="notification-settings">
+              <div class="notif-setting-row">
+                <div>
+                  <div style="font-weight:600;font-size:14px">No Exercise Alert</div>
+                  <div style="font-size:12px;color:var(--text-muted)">Alert if no exercise by 6 PM</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked id="ns1"><span class="toggle-slider"></span></label>
+              </div>
+              <div class="notif-setting-row">
+                <div>
+                  <div style="font-weight:600;font-size:14px">Calorie Overload Alert</div>
+                  <div style="font-size:12px;color:var(--text-muted)">Alert if daily goal exceeded</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked id="ns2"><span class="toggle-slider"></span></label>
+              </div>
+              <div class="notif-setting-row">
+                <div>
+                  <div style="font-weight:600;font-size:14px">Low Burn Ratio Alert</div>
+                  <div style="font-size:12px;color:var(--text-muted)">Alert if burn ratio &lt; 30%</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked id="ns3"><span class="toggle-slider"></span></label>
+              </div>
+              <div class="notif-setting-row">
+                <div>
+                  <div style="font-weight:600;font-size:14px">Missed Meal Reminder</div>
+                  <div style="font-size:12px;color:var(--text-muted)">Remind to log breakfast/lunch</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked id="ns4"><span class="toggle-slider"></span></label>
+              </div>
+              <div class="notif-setting-row">
+                <div>
+                  <div style="font-weight:600;font-size:14px">Achievement Alerts</div>
+                  <div style="font-size:12px;color:var(--text-muted)">Celebrate great progress</div>
+                </div>
+                <label class="toggle"><input type="checkbox" checked id="ns5"><span class="toggle-slider"></span></label>
+              </div>
+            </div>
+          </div>
+          <!-- Alert Tips -->
+          <div class="card">
+            <h3 class="mb-2">💡 Health Tips</h3>
+            <div id="healthTips"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ PROFILE PAGE ════════════ -->
+    <div class="page" id="page-profile">
+      <div style="max-width: 600px;">
+        <div class="card mb-2">
+          <h3 class="mb-2">Personal Information</h3>
+          <div class="form-row">
+            <div class="form-group"><label>First Name</label><input id="pFirstName" class="form-control" type="text"></div>
+            <div class="form-group"><label>Last Name</label><input id="pLastName" class="form-control" type="text"></div>
+          </div>
+          <div class="form-group"><label>Email</label><input id="pEmail" class="form-control" type="email"></div>
+          <div class="form-row">
+            <div class="form-group"><label>Height (cm)</label><input id="pHeight" class="form-control" type="number" oninput="updateProfileBMI()"></div>
+            <div class="form-group"><label>Weight (kg)</label><input id="pWeight" class="form-control" type="number" oninput="updateProfileBMI()"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Age</label><input id="pAge" class="form-control" type="number"></div>
+            <div class="form-group">
+              <label>Gender</label>
+              <select id="pGender" class="form-control"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>
+            </div>
+          </div>
+          <div class="form-group"><label>Daily Calorie Goal (kcal)</label><input id="pCalGoal" class="form-control" type="number"></div>
+          <div id="profileBMIPreview" style="margin-bottom:16px"></div>
+          <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end page-content -->
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/notifications.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/toast.js"></script>
+<script>
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+const session = Auth.requireAuth('user');
+let currentUser = Auth.currentUser();
+if (!currentUser) window.location.href = 'index.html';
+
+let currentMealType = 'breakfast';
+let editingMealId = null;
+let editingExerciseId = null;
+
+function init() {
+  // Sidebar
+  document.getElementById('sidebarAvatar').textContent = currentUser.firstName[0].toUpperCase();
+  document.getElementById('sidebarName').textContent = `${currentUser.firstName} ${currentUser.lastName}`;
+  document.getElementById('sidebarRole').textContent = currentUser.role === 'admin' ? '👑 Admin' : '👤 User';
+
+  // Today's date
+  document.getElementById('todayDate').textContent = formatDate(todayStr());
+  document.getElementById('ov-date-badge').textContent = formatDate(todayStr());
+
+  // Populate quick foods
+  const qf = document.getElementById('quickFoods');
+  FOOD_DB.slice(0, 14).forEach(f => {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = `${f.name} (${f.cal})`;
+    btn.onclick = () => {
+      document.getElementById('foodName').value = f.name;
+      document.getElementById('foodCalories').value = f.cal;
+    };
+    qf.appendChild(btn);
+  });
+
+  // Populate quick exercises
+  const qe = document.getElementById('quickExercises');
+  EXERCISE_DB.forEach(e => {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = `${e.icon} ${e.name}`;
+    btn.onclick = () => {
+      document.getElementById('exActivity').value = e.name.split('(')[0].trim();
+      document.getElementById('exCalories').value = e.cal;
+      document.getElementById('exDuration').value = parseInt(e.name.match(/\d+/) || [30]) || 30;
+      document.getElementById('exIcon').value = e.icon;
+    };
+    qe.appendChild(btn);
+  });
+
+  // Set default times
+  const now = new Date();
+  const timeStr = now.toTimeString().slice(0, 5);
+  document.getElementById('foodTime').value = timeStr;
+  document.getElementById('exTime').value = timeStr;
+
+  // BMI page pre-fill
+  document.getElementById('bmiHeight').value = currentUser.height || '';
+  document.getElementById('bmiWeight').value = currentUser.weight || '';
+  document.getElementById('bmiAge').value = currentUser.age || '';
+  document.getElementById('bmiGender').value = currentUser.gender || 'male';
+  updateBMICalc();
+
+  // Profile page pre-fill
+  document.getElementById('pFirstName').value = currentUser.firstName || '';
+  document.getElementById('pLastName').value = currentUser.lastName || '';
+  document.getElementById('pEmail').value = currentUser.email || '';
+  document.getElementById('pHeight').value = currentUser.height || '';
+  document.getElementById('pWeight').value = currentUser.weight || '';
+  document.getElementById('pAge').value = currentUser.age || '';
+  document.getElementById('pGender').value = currentUser.gender || 'male';
+  document.getElementById('pCalGoal').value = currentUser.calorieGoal || 2000;
+
+  renderOverview();
+  renderMealLog();
+  renderExerciseLog();
+  generateReport('daily');
+  renderAlerts();
+  renderHealthTips();
+  updateAlertBadge();
+
+  // Auto-check notifications
+  setTimeout(() => Notifications.check(currentUser.id), 1500);
+  setInterval(() => { Notifications.check(currentUser.id); updateAlertBadge(); }, 60000);
+}
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
+const pageTitles = { overview: 'Overview', log: 'Log Meals', exercise: 'Exercise', reports: 'Reports', bmi: 'BMI Index', alerts: 'Alerts', profile: 'Profile' };
+
+function navigateTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelector(`[data-page="${page}"]`)?.classList.add('active');
+  document.getElementById('pageTitle').textContent = pageTitles[page] || page;
+  if (page === 'alerts') { Notifications.markRead(currentUser.id); updateAlertBadge(); }
+  closeSidebar();
+}
+
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebarOverlay').classList.add('show');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('show');
+}
+
+// ─── OVERVIEW ─────────────────────────────────────────────────────────────────
+function renderOverview() {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  const intake = log.meals.reduce((s, m) => s + m.calories, 0);
+  const burnt = log.exercises.reduce((s, e) => s + e.caloriesBurnt, 0);
+  const goal = currentUser.calorieGoal || 2000;
+  const ratio = intake > 0 ? Math.round(burnt / intake * 100) : 0;
+
+  document.getElementById('ov-intake').textContent = intake.toLocaleString();
+  document.getElementById('ov-burnt').textContent = burnt.toLocaleString();
+  document.getElementById('ov-ratio').textContent = ratio + '%';
+
+  // Progress bars
+  const intakePct = Math.min((intake / goal) * 100, 100);
+  const burntPct = Math.min((burnt / goal) * 100, 100);
+  document.getElementById('ov-prog-intake').style.width = intakePct + '%';
+  document.getElementById('ov-prog-intake').className = 'progress-fill' + (intakePct > 100 ? ' danger' : intakePct > 80 ? ' warning' : '');
+  document.getElementById('ov-prog-burnt').style.width = burntPct + '%';
+  document.getElementById('ov-prog-intake-text').textContent = `${intake} / ${goal} kcal`;
+  document.getElementById('ov-prog-burnt-text').textContent = `${burnt} kcal`;
+
+  // BMI
+  const bmi = calcBMI(currentUser.weight, currentUser.height);
+  const cat = bmiCategory(bmi);
+  document.getElementById('ov-bmi').textContent = bmi || '—';
+  document.getElementById('ov-bmi-cat').innerHTML = bmi ? `<span style="color:${cat.color}">${cat.icon} ${cat.label}</span>` : '';
+  document.getElementById('ov-bmi-val').textContent = bmi || '—';
+  document.getElementById('ov-bmi-val').style.color = cat.color;
+  document.getElementById('ov-bmi-indicator').innerHTML = `<span style="color:${cat.color}">${cat.icon} ${cat.label}</span>`;
+
+  // Ratio ring
+  const circumference = 408.41;
+  const offset = circumference - (Math.min(ratio, 100) / 100) * circumference;
+  document.getElementById('ratioRingFill').style.strokeDashoffset = offset;
+  const ringColor = ratio >= 50 ? 'var(--accent-green)' : ratio >= 30 ? 'var(--accent-orange)' : 'var(--accent-red)';
+  document.getElementById('ratioRingFill').style.stroke = ringColor;
+  document.getElementById('ratioRingPct').textContent = ratio + '%';
+  document.getElementById('ratioRingPct').style.color = ringColor;
+  document.getElementById('ratio-intake-val').textContent = intake.toLocaleString();
+  document.getElementById('ratio-burnt-val').textContent = burnt.toLocaleString();
+  document.getElementById('ratio-net-val').textContent = (intake - burnt).toLocaleString();
+  document.getElementById('ratio-goal-val').textContent = goal.toLocaleString();
+
+  // Today's meals summary
+  const mealsList = document.getElementById('ov-meals-list');
+  if (log.meals.length === 0) {
+    mealsList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🍽️</div><div>No meals logged today</div></div>';
+  } else {
+    const grouped = {};
+    log.meals.forEach(m => { if (!grouped[m.type]) grouped[m.type] = []; grouped[m.type].push(m); });
+    const typeIcons = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snack: '🍎' };
+    mealsList.innerHTML = Object.entries(grouped).map(([type, meals]) => `
+      <div class="meal-section">
+        <div class="meal-type-header">
+          <span class="meal-type-icon">${typeIcons[type]||'🍽️'}</span>
+          <span class="meal-type-name">${type.charAt(0).toUpperCase()+type.slice(1)}</span>
+          <span class="meal-type-cal">${meals.reduce((s,m)=>s+m.calories,0)} kcal</span>
+        </div>
+        ${meals.map(m => `
+          <div class="meal-item">
+            <span class="meal-item-name">${m.food}</span>
+            <span class="meal-item-time">🕐 ${formatTime(m.time)}</span>
+            <span class="meal-item-cal">${m.calories} kcal</span>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  }
+
+  // Weekly bar chart
+  renderWeeklyChart();
+
+  // Recent alerts
+  const recentAlerts = Notifications.getUserAlerts(currentUser.id, 3);
+  const ovAlerts = document.getElementById('ov-alerts-list');
+  if (recentAlerts.length === 0) {
+    ovAlerts.innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div><div>No alerts — looking good!</div></div>';
+  } else {
+    ovAlerts.innerHTML = recentAlerts.slice(0,3).map(a => `
+      <div class="alert-item ${a.severity}">
+        <div class="alert-icon">${a.title.slice(0,2)}</div>
+        <div class="alert-body">
+          <div class="alert-title">${a.title.slice(2).trim()}</div>
+          <div class="alert-msg">${a.message}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+function renderWeeklyChart() {
+  const chart = document.getElementById('weeklyChart');
+  const days = [];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    days.push(d.toISOString().split('T')[0]);
+  }
+  const dayData = days.map(date => {
+    const log = DB.getUserLog(currentUser.id, date) || DB.emptyLog(currentUser.id, date);
+    return {
+      label: ['Su','Mo','Tu','We','Th','Fr','Sa'][new Date(date+'T12:00:00').getDay()],
+      intake: log.meals.reduce((s, m) => s + m.calories, 0),
+      burnt: log.exercises.reduce((s, e) => s + e.caloriesBurnt, 0)
+    };
+  });
+  const maxVal = Math.max(...dayData.map(d => Math.max(d.intake, d.burnt)), 1);
+  chart.innerHTML = dayData.map(d => `
+    <div class="bar-item">
+      <div class="bar-fill-wrap" style="gap:2px">
+        <div class="bar-fill" style="height:${(d.intake/maxVal)*100}%;flex:1" title="${d.intake} kcal intake"></div>
+        <div class="bar-fill burnt" style="height:${(d.burnt/maxVal)*100}%;flex:1" title="${d.burnt} kcal burnt"></div>
+      </div>
+      <div class="bar-label">${d.label}</div>
+    </div>
+  `).join('');
+}
+
+// ─── MEAL LOGGING ─────────────────────────────────────────────────────────────
+function switchMealTab(type) {
+  currentMealType = type;
+  document.getElementById('mealType').value = type;
+  document.querySelectorAll('#page-log .tab-btn').forEach((t, i) => {
+    t.classList.toggle('active', ['breakfast','lunch','dinner','snack'][i] === type);
+  });
+}
+
+function searchFood(query) {
+  const sug = document.getElementById('foodSuggestions');
+  if (!query || query.length < 2) { sug.classList.add('hidden'); return; }
+  const results = FOOD_DB.filter(f => f.name.toLowerCase().includes(query.toLowerCase())).slice(0, 8);
+  if (results.length === 0) { sug.classList.add('hidden'); return; }
+  sug.classList.remove('hidden');
+  sug.innerHTML = results.map(f => `
+    <div class="food-sug-item" onclick="selectFood('${f.name.replace(/'/g,"\\'")}',${f.cal})">
+      <span>${f.name}</span><span class="food-sug-cal">${f.cal} kcal</span>
+    </div>
+  `).join('');
+}
+
+function selectFood(name, cal) {
+  document.getElementById('foodName').value = name;
+  document.getElementById('foodCalories').value = cal;
+  document.getElementById('foodSuggestions').classList.add('hidden');
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.relative')) document.getElementById('foodSuggestions')?.classList.add('hidden');
+});
+
+function addMeal() {
+  const food = document.getElementById('foodName').value.trim();
+  const cal = parseInt(document.getElementById('foodCalories').value);
+  const qty = parseFloat(document.getElementById('foodQty').value) || 1;
+  const time = document.getElementById('foodTime').value;
+  const type = currentMealType;
+
+  if (!food) { showToast('warning','Missing Info','Please enter a food name.'); return; }
+  if (!cal || cal <= 0) { showToast('warning','Missing Info','Please enter calories.'); return; }
+
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+
+  if (editingMealId) {
+    // UPDATE existing meal
+    const idx = log.meals.findIndex(m => m.id === editingMealId);
+    if (idx >= 0) {
+      log.meals[idx] = { ...log.meals[idx], type, food, calories: Math.round(cal * qty), time, quantity: qty };
+      DB.saveUserLog(log);
+      showToast('success', 'Meal Updated!', `${food} updated successfully.`);
+    }
+    cancelMealEdit();
+  } else {
+    // ADD new meal
+    log.meals.push({ id: uid(), type, food, calories: Math.round(cal * qty), time, quantity: qty });
+    DB.saveUserLog(log);
+    document.getElementById('foodName').value = '';
+    document.getElementById('foodCalories').value = '';
+    document.getElementById('foodQty').value = '1';
+    showToast('success', 'Meal Logged!', `${food} (${Math.round(cal*qty)} kcal) added to ${type}.`);
+  }
+
+  renderMealLog();
+  renderOverview();
+  Notifications.check(currentUser.id);
+  updateAlertBadge();
+}
+
+function editMeal(id) {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  const meal = log.meals.find(m => m.id === id);
+  if (!meal) return;
+
+  editingMealId = id;
+  document.getElementById('foodName').value = meal.food;
+  document.getElementById('foodCalories').value = meal.calories;
+  document.getElementById('foodQty').value = meal.quantity || 1;
+  document.getElementById('foodTime').value = meal.time || '';
+  switchMealTab(meal.type);
+
+  document.getElementById('mealSubmitBtn').textContent = '💾 Update Meal';
+  document.getElementById('mealSubmitBtn').classList.add('btn-warning');
+  document.getElementById('mealCancelBtn').style.display = 'inline-block';
+
+  // Scroll to form
+  document.getElementById('page-log').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showToast('info', 'Edit Mode', `Editing "${meal.food}" — make changes and click Update.`);
+}
+
+function cancelMealEdit() {
+  editingMealId = null;
+  document.getElementById('foodName').value = '';
+  document.getElementById('foodCalories').value = '';
+  document.getElementById('foodQty').value = '1';
+  document.getElementById('mealSubmitBtn').textContent = '+ Add to Log';
+  document.getElementById('mealSubmitBtn').classList.remove('btn-warning');
+  document.getElementById('mealCancelBtn').style.display = 'none';
+}
+
+function deleteMeal(id) {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  log.meals = log.meals.filter(m => m.id !== id);
+  DB.saveUserLog(log);
+  if (editingMealId === id) cancelMealEdit();
+  renderMealLog(); renderOverview();
+}
+
+function renderMealLog() {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  const totalCal = log.meals.reduce((s, m) => s + m.calories, 0);
+  document.getElementById('totalCalBadge').textContent = totalCal + ' kcal';
+
+  const grouped = {};
+  log.meals.forEach(m => { if (!grouped[m.type]) grouped[m.type] = []; grouped[m.type].push(m); });
+  const typeIcons = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snack: '🍎' };
+  const typeOrder = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+  const content = document.getElementById('mealLogContent');
+  if (log.meals.length === 0) {
+    content.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🍽️</div><div>No meals logged yet today.<br>Start tracking your nutrition!</div></div>';
+    return;
+  }
+  content.innerHTML = typeOrder.filter(t => grouped[t]).map(type => `
+    <div class="meal-section">
+      <div class="meal-type-header">
+        <span class="meal-type-icon">${typeIcons[type]}</span>
+        <span class="meal-type-name">${type.charAt(0).toUpperCase()+type.slice(1)}</span>
+        <span class="meal-type-cal">${grouped[type].reduce((s,m)=>s+m.calories,0)} kcal</span>
+      </div>
+      ${grouped[type].map(m => `
+        <div class="meal-item">
+          <span class="meal-item-name">${m.food}</span>
+          <span class="meal-item-time">🕐 ${formatTime(m.time)}</span>
+          <span class="meal-item-cal">${m.calories} kcal</span>
+          <div class="item-actions">
+            <button class="meal-item-edit" onclick="editMeal('${m.id}')" title="Edit">✏️</button>
+            <button class="meal-item-del" onclick="deleteMeal('${m.id}')" title="Delete">🗑️</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+// ─── EXERCISE LOGGING ─────────────────────────────────────────────────────────
+function addExercise() {
+  const activity = document.getElementById('exActivity').value.trim();
+  const duration = parseInt(document.getElementById('exDuration').value);
+  const cal = parseInt(document.getElementById('exCalories').value);
+  const time = document.getElementById('exTime').value;
+  const icon = document.getElementById('exIcon').value;
+
+  if (!activity) { showToast('warning','Missing Info','Please enter activity name.'); return; }
+  if (!cal || cal <= 0) { showToast('warning','Missing Info','Please enter calories burnt.'); return; }
+
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+
+  if (editingExerciseId) {
+    // UPDATE existing exercise
+    const idx = log.exercises.findIndex(e => e.id === editingExerciseId);
+    if (idx >= 0) {
+      log.exercises[idx] = { ...log.exercises[idx], activity, duration: duration || 0, caloriesBurnt: cal, time, icon };
+      DB.saveUserLog(log);
+      showToast('success', 'Exercise Updated!', `${activity} updated successfully.`);
+    }
+    cancelExerciseEdit();
+  } else {
+    // ADD new exercise
+    log.exercises.push({ id: uid(), activity, duration: duration || 0, caloriesBurnt: cal, time, icon });
+    DB.saveUserLog(log);
+    document.getElementById('exActivity').value = '';
+    document.getElementById('exDuration').value = '';
+    document.getElementById('exCalories').value = '';
+    showToast('success','Exercise Logged!', `${activity}: ${cal} kcal burnt 🔥`);
+  }
+
+  renderExerciseLog();
+  renderOverview();
+  Notifications.check(currentUser.id);
+  updateAlertBadge();
+}
+
+function editExercise(id) {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  const ex = log.exercises.find(e => e.id === id);
+  if (!ex) return;
+
+  editingExerciseId = id;
+  document.getElementById('exActivity').value = ex.activity;
+  document.getElementById('exDuration').value = ex.duration || '';
+  document.getElementById('exCalories').value = ex.caloriesBurnt;
+  document.getElementById('exTime').value = ex.time || '';
+  document.getElementById('exIcon').value = ex.icon || '🏃';
+
+  document.getElementById('exSubmitBtn').textContent = '💾 Update Exercise';
+  document.getElementById('exSubmitBtn').classList.add('btn-warning');
+  document.getElementById('exCancelBtn').style.display = 'inline-block';
+
+  document.getElementById('page-exercise').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showToast('info', 'Edit Mode', `Editing "${ex.activity}" — make changes and click Update.`);
+}
+
+function cancelExerciseEdit() {
+  editingExerciseId = null;
+  document.getElementById('exActivity').value = '';
+  document.getElementById('exDuration').value = '';
+  document.getElementById('exCalories').value = '';
+  document.getElementById('exSubmitBtn').textContent = '+ Log Exercise';
+  document.getElementById('exSubmitBtn').classList.remove('btn-warning');
+  document.getElementById('exCancelBtn').style.display = 'none';
+}
+
+function deleteExercise(id) {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  log.exercises = log.exercises.filter(e => e.id !== id);
+  DB.saveUserLog(log);
+  if (editingExerciseId === id) cancelExerciseEdit();
+  renderExerciseLog(); renderOverview();
+}
+
+function renderExerciseLog() {
+  const log = DB.getUserLog(currentUser.id, todayStr()) || DB.emptyLog(currentUser.id, todayStr());
+  const totalBurnt = log.exercises.reduce((s, e) => s + e.caloriesBurnt, 0);
+  const totalDur = log.exercises.reduce((s, e) => s + (e.duration || 0), 0);
+  const totalIntake = log.meals.reduce((s, m) => s + m.calories, 0);
+
+  document.getElementById('totalBurntBadge').textContent = totalBurnt + ' kcal';
+  document.getElementById('ex-total-burnt').textContent = totalBurnt;
+  document.getElementById('ex-total-dur').textContent = totalDur;
+  document.getElementById('ex-count').textContent = log.exercises.length;
+  document.getElementById('ex-ratio').textContent = totalIntake > 0 ? Math.round(totalBurnt/totalIntake*100)+'%' : '0%';
+
+  const content = document.getElementById('exerciseLogContent');
+  if (log.exercises.length === 0) {
+    content.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🏃</div><div>No exercises logged yet.<br>Get moving — even a 30-min walk counts!</div></div>';
+    return;
+  }
+  content.innerHTML = log.exercises.map(e => `
+    <div class="exercise-item">
+      <div class="exercise-icon">${e.icon || '🏃'}</div>
+      <div class="exercise-info">
+        <div class="exercise-name">${e.activity}</div>
+        <div class="exercise-meta">${e.duration ? e.duration+' min · ' : ''}${formatTime(e.time)}</div>
+      </div>
+      <div class="exercise-cal">${e.caloriesBurnt} kcal</div>
+      <div class="item-actions">
+        <button class="exercise-edit" onclick="editExercise('${e.id}')" title="Edit">✏️</button>
+        <button class="exercise-del" onclick="deleteExercise('${e.id}')" title="Delete">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ─── REPORTS ─────────────────────────────────────────────────────────────────
+function generateReport(type) {
+  document.querySelectorAll('#page-reports .tab-btn').forEach((t, i) => {
+    t.classList.toggle('active', ['daily','weekly','monthly'][i] === type);
+  });
+
+  const report = Reports.generate(currentUser.id, type);
+  const content = document.getElementById('reportContent');
+
+  const ratioColor = report.overallRatio >= 50 ? 'var(--accent-green)' : report.overallRatio >= 30 ? 'var(--accent-orange)' : 'var(--accent-red)';
+
+  const maxIntake = Math.max(...report.days.map(d => d.intake), 1);
+  const maxBurnt = Math.max(...report.days.map(d => d.burnt), 1);
+  const maxVal = Math.max(maxIntake, maxBurnt, 1);
+
+  const chartBars = report.days.map(d => `
+    <div class="bar-item">
+      <div class="bar-fill-wrap" style="gap:2px">
+        <div class="bar-fill" style="height:${(d.intake/maxVal)*110}%;flex:1" title="${d.intake} intake"></div>
+        <div class="bar-fill burnt" style="height:${(d.burnt/maxVal)*110}%;flex:1" title="${d.burnt} burnt"></div>
+      </div>
+      <div class="bar-label">${type === 'monthly' ? d.date.slice(5) : d.date.slice(5)}</div>
+    </div>
+  `).join('');
+
+  content.innerHTML = `
+    <div class="report-summary">
+      <div class="report-stat">
+        <div class="report-stat-val text-green">${report.totalIntake.toLocaleString()}</div>
+        <div class="report-stat-lbl">Total Intake (kcal)</div>
+      </div>
+      <div class="report-stat">
+        <div class="report-stat-val text-orange">${report.totalBurnt.toLocaleString()}</div>
+        <div class="report-stat-lbl">Total Burnt (kcal)</div>
+      </div>
+      <div class="report-stat">
+        <div class="report-stat-val" style="color:${ratioColor}">${report.overallRatio}%</div>
+        <div class="report-stat-lbl">Avg Burn Ratio</div>
+      </div>
+      <div class="report-stat">
+        <div class="report-stat-val text-blue">${report.avgIntake.toLocaleString()}</div>
+        <div class="report-stat-lbl">Avg Daily Intake</div>
+      </div>
+      <div class="report-stat">
+        <div class="report-stat-val" style="color:var(--accent-purple)">${report.avgBurnt.toLocaleString()}</div>
+        <div class="report-stat-lbl">Avg Daily Burnt</div>
+      </div>
+      <div class="report-stat">
+        <div class="report-stat-val" style="color:var(--accent-lime)">${(report.totalIntake - report.totalBurnt).toLocaleString()}</div>
+        <div class="report-stat-lbl">Net Calories</div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card mb-2">
+        <div class="flex items-center justify-between mb-2">
+          <h3>${type === 'daily' ? "Today's" : type === 'weekly' ? "This Week's" : "This Month's"} Chart</h3>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot intake"></div>Intake</div>
+            <div class="legend-item"><div class="legend-dot burnt"></div>Burnt</div>
+          </div>
+        </div>
+        <div class="bar-chart" style="height:160px">${chartBars}</div>
+      </div>
+
+      <div class="card mb-2">
+        <h3 class="mb-2">Meal Breakdown</h3>
+        ${Object.entries(report.mealBreakdown).filter(([,v])=>v>0).map(([type,cal]) => `
+          <div style="margin-bottom:14px">
+            <div class="flex justify-between mb-1" style="font-size:13px">
+              <span>${type.charAt(0).toUpperCase()+type.slice(1)}</span>
+              <span class="font-display" style="font-weight:700">${cal} kcal</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width:${Math.round((cal/report.totalIntake)*100)}%"></div>
+            </div>
+          </div>
+        `).join('')}
+        ${Object.values(report.mealBreakdown).every(v=>v===0) ? '<div class="empty-state"><div class="empty-state-icon">🍽️</div><div>No meals in this period</div></div>' : ''}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-2">
+        <h3>Day-by-Day Log</h3>
+        ${report.bestDay ? `<span class="badge badge-green">🏆 Best: ${report.bestDay.date} (${report.bestDay.ratio}%)</span>` : ''}
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Meals</th><th>Intake (kcal)</th><th>Exercises</th><th>Burnt (kcal)</th><th>Ratio</th><th>Status</th></tr></thead>
+          <tbody>
+            ${report.days.map(d => {
+              const ratioColor = d.ratio >= 50 ? 'var(--accent-green)' : d.ratio >= 30 ? 'var(--accent-orange)' : 'var(--accent-red)';
+              const status = d.intake === 0 ? '<span class="badge">No Data</span>' : d.ratio >= 50 ? '<span class="badge badge-green">✅ Excellent</span>' : d.ratio >= 30 ? '<span class="badge badge-orange">⚠️ Good</span>' : '<span class="badge badge-red">❌ Low</span>';
+              return `<tr>
+                <td>${formatDate(d.date)}</td>
+                <td>${d.meals}</td>
+                <td class="font-display" style="color:var(--accent-green);font-weight:700">${d.intake.toLocaleString()}</td>
+                <td>${d.exercises}</td>
+                <td class="font-display" style="color:var(--accent-orange);font-weight:700">${d.burnt.toLocaleString()}</td>
+                <td style="color:${ratioColor};font-weight:700;font-family:var(--font-display)">${d.ratio}%</td>
+                <td>${status}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ─── BMI ─────────────────────────────────────────────────────────────────────
+function updateBMICalc() {
+  const h = parseFloat(document.getElementById('bmiHeight').value);
+  const w = parseFloat(document.getElementById('bmiWeight').value);
+  const age = parseInt(document.getElementById('bmiAge').value);
+  const gender = document.getElementById('bmiGender').value;
+  if (!h || !w) return;
+
+  const bmi = calcBMI(w, h);
+  const cat = bmiCategory(bmi);
+  document.getElementById('bmi-display-val').textContent = bmi;
+  document.getElementById('bmi-display-val').style.color = cat.color;
+  document.getElementById('bmi-display-cat').textContent = `${cat.icon} ${cat.label}`;
+  document.getElementById('bmi-display-cat').style.color = cat.color;
+
+  // Ideal weight range
+  const idealMin = (18.5 * Math.pow(h/100, 2)).toFixed(1);
+  const idealMax = (24.9 * Math.pow(h/100, 2)).toFixed(1);
+  document.getElementById('bmi-ideal-range').innerHTML = `
+    <div class="ratio-stats">
+      <div class="ratio-stat-item"><div class="ratio-stat-val text-blue">${idealMin}</div><div class="ratio-stat-lbl">Min (kg)</div></div>
+      <div class="ratio-stat-item"><div class="ratio-stat-val text-green">${idealMax}</div><div class="ratio-stat-lbl">Max (kg)</div></div>
+      <div class="ratio-stat-item"><div class="ratio-stat-val text-orange">${w}</div><div class="ratio-stat-lbl">Current (kg)</div></div>
+      <div class="ratio-stat-item"><div class="ratio-stat-val" style="color:${cat.color}">${bmi}</div><div class="ratio-stat-lbl">Your BMI</div></div>
+    </div>
+  `;
+
+  // BMR
+  const bmr = age && gender ? (gender === 'male' ? Math.round(10*w + 6.25*h - 5*age + 5) : Math.round(10*w + 6.25*h - 5*age - 161)) : 0;
+  if (bmr) {
+    document.getElementById('bmi-bmr-info').innerHTML = `
+      <div class="ratio-stats">
+        <div class="ratio-stat-item"><div class="ratio-stat-val text-green">${bmr}</div><div class="ratio-stat-lbl">BMR (kcal/day)</div></div>
+        <div class="ratio-stat-item"><div class="ratio-stat-val text-blue">${Math.round(bmr*1.2)}</div><div class="ratio-stat-lbl">Sedentary</div></div>
+        <div class="ratio-stat-item"><div class="ratio-stat-val text-orange">${Math.round(bmr*1.55)}</div><div class="ratio-stat-lbl">Active</div></div>
+        <div class="ratio-stat-item"><div class="ratio-stat-val" style="color:var(--accent-purple)">${Math.round(bmr*1.725)}</div><div class="ratio-stat-lbl">Very Active</div></div>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--text-secondary)">BMR = Basal Metabolic Rate (calories your body burns at rest)</div>
+    `;
+  }
+}
+
+function saveBMIProfile() {
+  Auth.updateProfile({
+    height: parseFloat(document.getElementById('bmiHeight').value),
+    weight: parseFloat(document.getElementById('bmiWeight').value),
+    age: parseInt(document.getElementById('bmiAge').value),
+    gender: document.getElementById('bmiGender').value
+  });
+  currentUser = Auth.currentUser();
+  showToast('success','Profile Updated!','BMI data saved to your profile.');
+  renderOverview();
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────────────────
+function renderAlerts() {
+  const alerts = Notifications.getUserAlerts(currentUser.id, 30);
+  const list = document.getElementById('alertsList');
+  if (alerts.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔔</div><div>No alerts yet.<br>Alerts appear when you need reminders or hit goals.</div></div>';
+    return;
+  }
+  list.innerHTML = alerts.map(a => `
+    <div class="alert-item ${a.severity}">
+      <div class="alert-icon" style="font-size:22px">${a.title.slice(0,2)}</div>
+      <div class="alert-body">
+        <div class="alert-title">${a.title.slice(2).trim()}</div>
+        <div class="alert-msg">${a.message}</div>
+        <div class="alert-time">📅 ${formatDate(a.date)} · ${a.time}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function clearAlerts() {
+  Notifications.clearAll(currentUser.id);
+  renderAlerts();
+  updateAlertBadge();
+  showToast('info','Cleared','All alerts have been cleared.');
+}
+
+function updateAlertBadge() {
+  const count = Notifications.unreadCount(currentUser.id);
+  const badge = document.getElementById('alertBadge');
+  badge.style.display = count > 0 ? 'inline' : 'none';
+  badge.textContent = count;
+}
+
+function renderHealthTips() {
+  const tips = [
+    { icon: '💧', text: 'Drink 8 glasses of water daily to boost metabolism by up to 30%.' },
+    { icon: '🥗', text: 'Eating high-fiber foods keeps you full longer and reduces total calorie intake.' },
+    { icon: '🚶', text: 'Just 30 minutes of walking daily burns ~150 kcal and improves heart health.' },
+    { icon: '😴', text: '7–9 hours of sleep regulates hunger hormones (ghrelin & leptin).' },
+    { icon: '🥦', text: 'Load half your plate with vegetables to automatically reduce calorie density.' },
+    { icon: '⏰', text: 'Eating within a 10-hour window (intermittent fasting) can improve metabolism.' }
+  ];
+  document.getElementById('healthTips').innerHTML = tips.map(t => `
+    <div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <span style="font-size:20px">${t.icon}</span>
+      <span style="color:var(--text-secondary)">${t.text}</span>
+    </div>
+  `).join('');
+}
+
+// ─── PROFILE ─────────────────────────────────────────────────────────────────
+function updateProfileBMI() {
+  const h = parseFloat(document.getElementById('pHeight').value);
+  const w = parseFloat(document.getElementById('pWeight').value);
+  if (!h || !w) return;
+  const bmi = calcBMI(w, h);
+  const cat = bmiCategory(bmi);
+  document.getElementById('profileBMIPreview').innerHTML = `
+    <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;display:flex;align-items:center;gap:12px;font-size:13px">
+      <span style="font-size:24px">⚖️</span>
+      <span>BMI: <strong style="color:${cat.color};font-size:16px">${bmi}</strong></span>
+      <span class="badge" style="background:rgba(0,0,0,0.2);color:${cat.color}">${cat.icon} ${cat.label}</span>
+    </div>
+  `;
+}
+
+function saveProfile() {
+  Auth.updateProfile({
+    firstName: document.getElementById('pFirstName').value.trim(),
+    lastName: document.getElementById('pLastName').value.trim(),
+    email: document.getElementById('pEmail').value.trim(),
+    height: parseFloat(document.getElementById('pHeight').value),
+    weight: parseFloat(document.getElementById('pWeight').value),
+    age: parseInt(document.getElementById('pAge').value),
+    gender: document.getElementById('pGender').value,
+    calorieGoal: parseInt(document.getElementById('pCalGoal').value)
+  });
+  currentUser = Auth.currentUser();
+  document.getElementById('sidebarName').textContent = `${currentUser.firstName} ${currentUser.lastName}`;
+  document.getElementById('sidebarAvatar').textContent = currentUser.firstName[0].toUpperCase();
+  showToast('success','Profile Saved!','Your profile has been updated.');
+  renderOverview();
+}
+
+// ─── BOOT ─────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>

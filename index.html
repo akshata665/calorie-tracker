@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CalorIQ — Sign In</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .strength-bar { display: flex; gap: 4px; margin-top: 6px; }
+  .strength-seg { height: 4px; flex: 1; border-radius: 2px; background: var(--border); transition: var(--transition); }
+  .strength-seg.filled.weak { background: var(--accent-red); }
+  .strength-seg.filled.medium { background: var(--accent-orange); }
+  .strength-seg.filled.strong { background: var(--accent-green); }
+  .input-icon-wrap { position: relative; }
+  .input-icon-wrap .form-control { padding-left: 42px; }
+  .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; pointer-events: none; }
+  .divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--text-muted); font-size: 12px; }
+  .divider::before,.divider::after { content:''; flex:1; height:1px; background: var(--border); }
+  .role-select { display: flex; gap: 12px; }
+  .role-opt { flex:1; padding: 12px; border: 2px solid var(--border); border-radius: var(--radius-md); text-align: center; cursor: pointer; transition: var(--transition); }
+  .role-opt:hover { border-color: var(--border-light); }
+  .role-opt.selected { border-color: var(--accent-green); background: rgba(0,230,118,0.08); }
+  .role-opt-icon { font-size: 24px; margin-bottom: 4px; }
+  .role-opt-label { font-size: 12px; font-weight: 600; }
+  .demo-accounts { background: rgba(0,176,255,0.08); border: 1px solid rgba(0,176,255,0.2); border-radius: var(--radius-md); padding: 14px 18px; margin-top: 20px; font-size: 13px; }
+  .demo-accounts strong { color: var(--accent-blue); display: block; margin-bottom: 6px; }
+  .demo-row { display: flex; justify-content: space-between; color: var(--text-secondary); padding: 2px 0; }
+  .demo-login-btn { cursor: pointer; color: var(--accent-blue); text-decoration: underline; background: none; border: none; font-size: 13px; font-family: var(--font-body); }
+  .demo-login-btn:hover { color: var(--accent-lime); }
+</style>
+</head>
+<body>
+<div class="auth-bg"></div>
+<div class="auth-grid"></div>
+
+<div id="toast-container"></div>
+
+<div class="auth-page">
+  <div class="auth-container">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">🔥</div>
+      <h1>CalorIQ</h1>
+      <p>Intelligent Calorie & Nutrition Tracker</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+        <button class="auth-tab" onclick="switchAuthTab('register')">Create Account</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="loginForm">
+        <div class="form-group">
+          <label>Username or Email</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">👤</span>
+            <input id="loginUsername" class="form-control" type="text" placeholder="Enter username or email">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">🔒</span>
+            <input id="loginPassword" class="form-control" type="password" placeholder="Enter password">
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full btn-lg mt-2" onclick="handleLogin()">Sign In →</button>
+
+        <div class="divider">Demo Accounts</div>
+        <div class="demo-accounts">
+          <strong>🎯 Quick Login</strong>
+          <div class="demo-row"><span>👑 Admin: <b>admin</b> / <b>admin123</b></span> <button class="demo-login-btn" onclick="quickLogin('admin','admin123')">Login</button></div>
+          <div class="demo-row"><span>👤 User: <b>john</b> / <b>user123</b></span> <button class="demo-login-btn" onclick="quickLogin('john','user123')">Login</button></div>
+          <div class="demo-row"><span>👤 User: <b>sarah</b> / <b>user123</b></span> <button class="demo-login-btn" onclick="quickLogin('sarah','user123')">Login</button></div>
+        </div>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="registerForm" class="hidden">
+        <div class="form-group">
+          <label>Select Role</label>
+          <div class="role-select">
+            <div class="role-opt selected" data-role="user" onclick="selectRole('user')">
+              <div class="role-opt-icon">👤</div>
+              <div class="role-opt-label">User</div>
+            </div>
+            <div class="role-opt" data-role="admin" onclick="selectRole('admin')">
+              <div class="role-opt-icon">👑</div>
+              <div class="role-opt-label">Admin</div>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>First Name</label>
+            <input id="regFirstName" class="form-control" type="text" placeholder="First name">
+          </div>
+          <div class="form-group">
+            <label>Last Name</label>
+            <input id="regLastName" class="form-control" type="text" placeholder="Last name">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Username</label>
+          <input id="regUsername" class="form-control" type="text" placeholder="Choose username">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input id="regEmail" class="form-control" type="email" placeholder="your@email.com">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Height (cm)</label>
+            <input id="regHeight" class="form-control" type="number" placeholder="170">
+          </div>
+          <div class="form-group">
+            <label>Weight (kg)</label>
+            <input id="regWeight" class="form-control" type="number" placeholder="70">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Age</label>
+            <input id="regAge" class="form-control" type="number" placeholder="25">
+          </div>
+          <div class="form-group">
+            <label>Gender</label>
+            <select id="regGender" class="form-control">
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Daily Calorie Goal</label>
+          <input id="regCalGoal" class="form-control" type="number" placeholder="2000">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input id="regPassword" class="form-control" type="password" placeholder="Min 6 characters" oninput="checkStrength(this.value)">
+          <div class="strength-bar">
+            <div class="strength-seg" id="s1"></div>
+            <div class="strength-seg" id="s2"></div>
+            <div class="strength-seg" id="s3"></div>
+            <div class="strength-seg" id="s4"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full btn-lg" onclick="handleRegister()">Create Account →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  let selectedRole = 'user';
+
+  function switchAuthTab(tab) {
+    document.querySelectorAll('.auth-tab').forEach((t,i) => {
+      t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register'));
+    });
+    document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+  }
+
+  function selectRole(role) {
+    selectedRole = role;
+    document.querySelectorAll('.role-opt').forEach(el => {
+      el.classList.toggle('selected', el.dataset.role === role);
+    });
+  }
+
+  function checkStrength(pw) {
+    const segs = [document.getElementById('s1'), document.getElementById('s2'), document.getElementById('s3'), document.getElementById('s4')];
+    let score = 0;
+    if (pw.length >= 6) score++;
+    if (/[A-Z]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    const cls = score <= 1 ? 'weak' : score <= 2 ? 'medium' : 'strong';
+    segs.forEach((s, i) => {
+      s.className = 'strength-seg';
+      if (i < score) s.classList.add('filled', cls);
+    });
+  }
+
+  function quickLogin(username, password) {
+    document.getElementById('loginUsername').value = username;
+    document.getElementById('loginPassword').value = password;
+    handleLogin();
+  }
+
+  function handleLogin() {
+    const u = document.getElementById('loginUsername').value.trim();
+    const p = document.getElementById('loginPassword').value;
+    if (!u || !p) { showToast('warning','Missing Fields','Please enter username and password.'); return; }
+    const result = Auth.login(u, p);
+    if (result.success) {
+      showToast('success','Welcome Back!', `Hello ${result.user.firstName}!`);
+      setTimeout(() => {
+        window.location.href = result.user.role === 'admin' ? 'admin.html' : 'dashboard.html';
+      }, 800);
+    } else {
+      showToast('error', 'Login Failed', result.message);
+    }
+  }
+
+  function handleRegister() {
+    const data = {
+      role: selectedRole,
+      firstName: document.getElementById('regFirstName').value.trim(),
+      lastName: document.getElementById('regLastName').value.trim(),
+      username: document.getElementById('regUsername').value.trim(),
+      email: document.getElementById('regEmail').value.trim(),
+      height: parseFloat(document.getElementById('regHeight').value),
+      weight: parseFloat(document.getElementById('regWeight').value),
+      age: parseInt(document.getElementById('regAge').value),
+      gender: document.getElementById('regGender').value,
+      calorieGoal: parseInt(document.getElementById('regCalGoal').value) || 2000,
+      password: document.getElementById('regPassword').value
+    };
+    if (!data.firstName || !data.username || !data.email || !data.password) {
+      showToast('warning','Missing Fields','Please fill in all required fields.'); return;
+    }
+    if (data.password.length < 6) {
+      showToast('warning','Weak Password','Password must be at least 6 characters.'); return;
+    }
+    const result = Auth.register(data);
+    if (result.success) {
+      showToast('success','Account Created!','You can now sign in.');
+      setTimeout(() => switchAuthTab('login'), 1200);
+    } else {
+      showToast('error','Registration Failed', result.message);
+    }
+  }
+</script>
+<script src="js/toast.js"></script>
+</body>
+</html>
